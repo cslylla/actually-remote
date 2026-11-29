@@ -1101,5 +1101,9 @@
     "title": "Staff Forward Deployed Engineer",
     "fit_score": 9,
     "alerted": true
+  },
+  "https://jobs.y.uno/jobs/740930-technical-account-manager": {
+    "status": "ai_failed",
+    "title": "Technical Account ManagerBrasilia"
   }
 }
