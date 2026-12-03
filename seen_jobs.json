@@ -1105,5 +1105,12 @@
   "https://jobs.y.uno/jobs/740930-technical-account-manager": {
     "status": "ai_failed",
     "title": "Technical Account ManagerBrasilia"
+  },
+  "https://hightouch.com/careers/1a5c4adc-7866-4dce-9f4a-9e92d05fe4dc": {
+    "first_seen": "2026-12-03T04:45:01.854524",
+    "company": "Hightouch",
+    "title": "Technical Account Manager, APAC (Sydney)Remote (Asia-Pacific)",
+    "fit_score": 3,
+    "alerted": false
   }
 }
