@@ -1112,5 +1112,19 @@
     "title": "Technical Account Manager, APAC (Sydney)Remote (Asia-Pacific)",
     "fit_score": 3,
     "alerted": false
+  },
+  "https://www.tigerdata.com/careers/49d30236-c354-4cd9-9114-e225e277994c": {
+    "first_seen": "2026-12-06T14:16:01.912929",
+    "company": "Tiger Data",
+    "title": "Database Support Engineer - Portugal",
+    "fit_score": 4,
+    "alerted": false
+  },
+  "https://www.upwind.io/careers/co/us-remote/24.36E/technical-support-engineer/all": {
+    "first_seen": "2026-12-06T14:16:09.049082",
+    "company": "Upwind",
+    "title": "Technical Support Engineer US (Remote) · Full-time",
+    "fit_score": 4,
+    "alerted": false
   }
 }
