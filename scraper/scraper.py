@@ -1,7 +1,8 @@
 import csv
 import requests
 from bs4 import BeautifulSoup
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
+import re
 
 
 def load_companies(filepath='companies.csv'):
@@ -42,6 +43,27 @@ def matches_any(text, keyword_list):
     return any(k.lower() in text_lower for k in keyword_list)
 
 
+def ashby_jobs(board, company_name):
+    response = requests.get(
+        f'https://api.ashbyhq.com/posting-api/job-board/{board}', timeout=10)
+    response.raise_for_status()
+    jobs = []
+    seen = set()
+    for posting in response.json()['jobs']:
+        url = posting.get('jobUrl')
+        if not posting.get('isListed') or not posting.get('title') or not url or url in seen:
+            continue
+        seen.add(url)
+        jobs.append({
+            'title': posting['title'],
+            'url': url,
+            'company': company_name,
+            'description': posting.get('descriptionPlain') or '',
+            'location': posting.get('location') or '',
+        })
+    return jobs
+
+
 def scrape_careers_page(url, company_name, verbose=False, role_keywords=None):
     """Scrape a careers page and extract job listings.
     If verbose=True, prints each job with title and URL (for dry-run validation).
@@ -55,55 +77,13 @@ def scrape_careers_page(url, company_name, verbose=False, role_keywords=None):
     print(f"\n🔍 Scraping {company_name}...")
 
     try:
-        headers = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36'}
-        # Reduce timeout slightly to keep loop moving
-        response = requests.get(url, headers=headers, timeout=10)
-        response.raise_for_status()
-
-        soup = BeautifulSoup(response.text, 'html.parser')
-        jobs = []
-
-        for link in soup.find_all('a', href=True):
-            if link.find_parent(['nav', 'footer', 'header']):
-                continue
-
-            href = link.get('href').strip()
-            if not href: continue
-
-            href = urljoin(url, href)
-            href_lower = href.lower()
-
-            # 1. HARD BLOCKS
-            if any(skip in href_lower for skip in [
-                '/blog', '/privacy', '/terms', '/cookies', '/about', '/press',
-                '/docs', '/integrations', '/customers', 'juraj.blog', 'mailto:',
-                'twitter.com', 'linkedin.com', 'facebook.com', 'javascript:'
-            ]):
-                continue
-
-            # 2. CLEAN TEXT
-            text = " ".join(link.get_text().split())
-            text_lower = text.lower()
-
-            # 3. JOB-ONLY KEYWORDS (role_keywords param)
-            # 4. FILTERING LOGIC
-            is_job_portal = any(p in href_lower for p in ['greenhouse.io', 'lever.co', 'ashbyhq.com', 'workable.com'])
-            has_job_path = any(p in href_lower for p in ['/job', '/career', '/opening', '/position'])
-            has_strict_role = any(role.lower() in text_lower for role in role_keywords)
-
-            if is_job_portal or (has_job_path and has_strict_role) or ('#' in href and has_strict_role):
-                if len(text.split()) > 7 or len(text) < 8:
-                    continue
-
-                if href.rstrip('/') == url.rstrip('/') or text_lower in ['engineering', 'careers', 'view jobs', 'all jobs']:
-                    continue
-
-                if not any(j['url'] == href for j in jobs):
-                    jobs.append({
-                        'title': text,
-                        'url': href,
-                        'company': company_name
-                    })
+        parsed = urlsplit(url)
+        board = parsed.path.strip('/')
+        if (parsed.hostname == 'jobs.ashbyhq.com'
+                and re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]*', board)):
+            jobs = ashby_jobs(board, company_name)
+        else:
+            jobs = html_jobs(url, company_name, role_keywords)
 
         if verbose:
             for i, job in enumerate(jobs, 1):
@@ -116,6 +96,60 @@ def scrape_careers_page(url, company_name, verbose=False, role_keywords=None):
     except Exception as e:
         print(f"    ❌ Error: {str(e)}")
         return []
+
+
+def html_jobs(url, company_name, role_keywords):
+    headers = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36'}
+    # Reduce timeout slightly to keep loop moving
+    response = requests.get(url, headers=headers, timeout=10)
+    response.raise_for_status()
+
+    soup = BeautifulSoup(response.text, 'html.parser')
+    jobs = []
+
+    for link in soup.find_all('a', href=True):
+        if link.find_parent(['nav', 'footer', 'header']):
+            continue
+
+        href = link.get('href').strip()
+        if not href: continue
+
+        href = urljoin(url, href)
+        href_lower = href.lower()
+
+        # 1. HARD BLOCKS
+        if any(skip in href_lower for skip in [
+            '/blog', '/privacy', '/terms', '/cookies', '/about', '/press',
+            '/docs', '/integrations', '/customers', 'juraj.blog', 'mailto:',
+            'twitter.com', 'linkedin.com', 'facebook.com', 'javascript:'
+        ]):
+            continue
+
+        # 2. CLEAN TEXT
+        text = " ".join(link.get_text().split())
+        text_lower = text.lower()
+
+        # 3. JOB-ONLY KEYWORDS (role_keywords param)
+        # 4. FILTERING LOGIC
+        is_job_portal = any(p in href_lower for p in ['greenhouse.io', 'lever.co', 'ashbyhq.com', 'workable.com'])
+        has_job_path = any(p in href_lower for p in ['/job', '/career', '/opening', '/position'])
+        has_strict_role = any(role.lower() in text_lower for role in role_keywords)
+
+        if is_job_portal or (has_job_path and has_strict_role) or ('#' in href and has_strict_role):
+            if len(text.split()) > 7 or len(text) < 8:
+                continue
+
+            if href.rstrip('/') == url.rstrip('/') or text_lower in ['engineering', 'careers', 'view jobs', 'all jobs']:
+                continue
+
+            if not any(j['url'] == href for j in jobs):
+                jobs.append({
+                    'title': text,
+                    'url': href,
+                    'company': company_name
+                })
+
+    return jobs
 
 
 def fetch_job_description(job_url):
