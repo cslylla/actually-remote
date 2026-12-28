@@ -118,7 +118,8 @@ def run_pipeline(companies_to_run, cv_text, dry_run=False):
             new_jobs_found += 1
             print(f"\n    🆕 Potential Match: {job['title']}")
 
-            job_description = fetch_job_description(job_url)
+            job_description = (job['description'] if 'description' in job
+                               else fetch_job_description(job_url))
             if not job_description:
                 seen_jobs[job_url] = {
                     'status': 'failed_jd_fetch', 'title': job['title']}
@@ -127,7 +128,7 @@ def run_pipeline(companies_to_run, cv_text, dry_run=False):
             loc_in_title = matches_any(job['title'], LOCATION_KEYWORDS)
             loc_in_desc = matches_any(job_description, LOCATION_KEYWORDS)
 
-            if not (loc_in_title or loc_in_desc):
+            if not (loc_in_title or loc_in_desc or matches_any(job.get('location'), LOCATION_KEYWORDS)):
                 print(f"    ⏩ Skipping: Location mismatch")
                 seen_jobs[job_url] = {
                     'status': 'skipped_location', 'title': job['title']}
